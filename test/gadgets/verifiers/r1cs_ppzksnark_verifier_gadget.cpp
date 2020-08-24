@@ -20,8 +20,8 @@ using namespace nil::crypto3::zk::snark;
 
 #ifndef NDEBUG
 
-template<typename FieldT>
-void dump_constraints(const protoboard<FieldT> &pb) {
+template<typename FieldType>
+void dump_constraints(const protoboard<FieldType> &pb) {
 #ifdef DEBUG
     for (auto s : pb.constraint_system.constraint_annotations) {
         printf("constraint: %s\n", s.second.c_str());
@@ -31,8 +31,8 @@ void dump_constraints(const protoboard<FieldT> &pb) {
 
 template<typename ppT_A, typename ppT_B>
 void test_verifier(const std::string &annotation_A, const std::string &annotation_B) {
-    typedef algebra::Fr<ppT_A> FieldT_A;
-    typedef algebra::Fr<ppT_B> FieldT_B;
+    typedef typename ppT_A::scalar_field_type FieldT_A;
+    typedef typename ppT_B::scalar_field_type FieldT_B;
 
     const size_t num_constraints = 50;
     const size_t primary_input_size = 3;
@@ -73,9 +73,9 @@ void test_verifier(const std::string &annotation_A, const std::string &annotatio
     }
     verifier.generate_r1cs_constraints();
 
-    algebra::bit_vector input_as_bits;
+    std::vector<bool> input_as_bits;
     for (const FieldT_A &el : example.primary_input) {
-        algebra::bit_vector v = algebra::convert_field_element_to_bit_vector<FieldT_A>(el, elt_size);
+        std::vector<bool> v = algebra::convert_field_element_to_bit_vector<FieldT_A>(el, elt_size);
         input_as_bits.insert(input_as_bits.end(), v.begin(), v.end());
     }
 
@@ -103,8 +103,8 @@ void test_verifier(const std::string &annotation_A, const std::string &annotatio
 
 template<typename ppT_A, typename ppT_B>
 void test_hardcoded_verifier(const std::string &annotation_A, const std::string &annotation_B) {
-    typedef algebra::Fr<ppT_A> FieldT_A;
-    typedef algebra::Fr<ppT_B> FieldT_B;
+    typedef typename ppT_A::scalar_field_type FieldT_A;
+    typedef typename ppT_B::scalar_field_type FieldT_B;
 
     const size_t num_constraints = 50;
     const size_t primary_input_size = 3;
@@ -142,9 +142,9 @@ void test_hardcoded_verifier(const std::string &annotation_A, const std::string 
     }
     online_verifier.generate_r1cs_constraints();
 
-    algebra::bit_vector input_as_bits;
+    std::vector<bool> input_as_bits;
     for (const FieldT_A &el : example.primary_input) {
-        algebra::bit_vector v = algebra::convert_field_element_to_bit_vector<FieldT_A>(el, elt_size);
+        std::vector<bool> v = algebra::convert_field_element_to_bit_vector<FieldT_A>(el, elt_size);
         input_as_bits.insert(input_as_bits.end(), v.begin(), v.end());
     }
 
@@ -171,9 +171,9 @@ void test_hardcoded_verifier(const std::string &annotation_A, const std::string 
 
 template<typename FpExtT, template<class> class VarT, template<class> class MulT>
 void test_mul(const std::string &annotation) {
-    typedef typename FpExtT::my_Fp FieldT;
+    typedef typename FpExtT::my_Fp FieldType;
 
-    protoboard<FieldT> pb;
+    protoboard<FieldType> pb;
     VarT<FpExtT> x(pb, "x");
     VarT<FpExtT> y(pb, "y");
     VarT<FpExtT> xy(pb, "xy");
@@ -195,9 +195,9 @@ void test_mul(const std::string &annotation) {
 
 template<typename FpExtT, template<class> class VarT, template<class> class SqrT>
 void test_sqr(const std::string &annotation) {
-    typedef typename FpExtT::my_Fp FieldT;
+    typedef typename FpExtT::my_Fp FieldType;
 
-    protoboard<FieldT> pb;
+    protoboard<FieldType> pb;
     VarT<FpExtT> x(pb, "x");
     VarT<FpExtT> xsq(pb, "xsq");
     SqrT<FpExtT> sqr(pb, x, xsq, "sqr");
@@ -214,12 +214,12 @@ void test_sqr(const std::string &annotation) {
     printf("number of constraints for %s_sqr = %zu\n", annotation.c_str(), pb.num_constraints());
 }
 
-template<typename ppT, template<class> class VarT, template<class> class CycloSqrT>
+template<typename CurveType, template<class> class VarT, template<class> class CycloSqrT>
 void test_cyclotomic_sqr(const std::string &annotation) {
-    typedef algebra::Fqk<ppT> FpExtT;
-    typedef typename FpExtT::my_Fp FieldT;
+    typedef algebra::Fqk<CurveType> FpExtT;
+    typedef typename FpExtT::my_Fp FieldType;
 
-    protoboard<FieldT> pb;
+    protoboard<FieldType> pb;
     VarT<FpExtT> x(pb, "x");
     VarT<FpExtT> xsq(pb, "xsq");
     CycloSqrT<FpExtT> sqr(pb, x, xsq, "sqr");
@@ -227,7 +227,7 @@ void test_cyclotomic_sqr(const std::string &annotation) {
 
     for (size_t i = 0; i < 10; ++i) {
         FpExtT x_val = FpExtT::random_element();
-        x_val = ppT::final_exponentiation(x_val);
+        x_val = CurveType::final_exponentiation(x_val);
 
         x.generate_r1cs_witness(x_val);
         sqr.generate_r1cs_witness();
@@ -240,10 +240,10 @@ void test_cyclotomic_sqr(const std::string &annotation) {
 
 template<typename FpExtT, template<class> class VarT>
 void test_Frobenius(const std::string &annotation) {
-    typedef typename FpExtT::my_Fp FieldT;
+    typedef typename FpExtT::my_Fp FieldType;
 
     for (size_t i = 0; i < 100; ++i) {
-        protoboard<FieldT> pb;
+        protoboard<FieldType> pb;
         VarT<FpExtT> x(pb, "x");
         VarT<FpExtT> x_frob = x.Frobenius_map(i);
 
@@ -258,29 +258,29 @@ void test_Frobenius(const std::string &annotation) {
     printf("Frobenius map for %s correct\n", annotation.c_str());
 }
 
-template<typename ppT>
+template<typename CurveType>
 void test_full_pairing(const std::string &annotation) {
-    typedef algebra::Fr<ppT> FieldT;
+    typedef typename CurveType::scalar_field_type FieldType;
 
-    protoboard<FieldT> pb;
-    algebra::G1<other_curve<ppT>> P_val =
-        algebra::Fr<other_curve<ppT>>::random_element() * algebra::G1<other_curve<ppT>>::one();
-    algebra::G2<other_curve<ppT>> Q_val =
-        algebra::Fr<other_curve<ppT>>::random_element() * algebra::G2<other_curve<ppT>>::one();
+    protoboard<FieldType> pb;
+    algebra::G1<other_curve<CurveType>> P_val =
+        algebra::Fr<other_curve<CurveType>>::random_element() * algebra::G1<other_curve<CurveType>>::one();
+    algebra::G2<other_curve<CurveType>> Q_val =
+        algebra::Fr<other_curve<CurveType>>::random_element() * algebra::G2<other_curve<CurveType>>::one();
 
-    G1_variable<ppT> P(pb, "P");
-    G2_variable<ppT> Q(pb, "Q");
-    G1_precomputation<ppT> prec_P;
-    G2_precomputation<ppT> prec_Q;
+    G1_variable<CurveType> P(pb, "P");
+    G2_variable<CurveType> Q(pb, "Q");
+    G1_precomputation<CurveType> prec_P;
+    G2_precomputation<CurveType> prec_Q;
 
-    precompute_G1_gadget<ppT> compute_prec_P(pb, P, prec_P, "compute_prec_P");
-    precompute_G2_gadget<ppT> compute_prec_Q(pb, Q, prec_Q, "compute_prec_Q");
+    precompute_G1_gadget<CurveType> compute_prec_P(pb, P, prec_P, "compute_prec_P");
+    precompute_G2_gadget<CurveType> compute_prec_Q(pb, Q, prec_Q, "compute_prec_Q");
 
-    Fqk_variable<ppT> miller_result(pb, "miller_result");
-    mnt_miller_loop_gadget<ppT> miller(pb, prec_P, prec_Q, miller_result, "miller");
-    pb_variable<FieldT> result_is_one;
+    Fqk_variable<CurveType> miller_result(pb, "miller_result");
+    mnt_miller_loop_gadget<CurveType> miller(pb, prec_P, prec_Q, miller_result, "miller");
+    pb_variable<FieldType> result_is_one;
     result_is_one.allocate(pb, "result_is_one");
-    final_exp_gadget<ppT> finexp(pb, miller_result, result_is_one, "finexp");
+    final_exp_gadget<CurveType> finexp(pb, miller_result, result_is_one, "finexp");
 
     PROFILE_CONSTRAINTS(pb, "precompute P") {
         compute_prec_P.generate_r1cs_constraints();
@@ -304,12 +304,12 @@ void test_full_pairing(const std::string &annotation) {
     finexp.generate_r1cs_witness();
     assert(pb.is_satisfied());
 
-    algebra::affine_ate_G1_precomp<other_curve<ppT>> native_prec_P = other_curve<ppT>::affine_ate_precompute_G1(P_val);
-    algebra::affine_ate_G2_precomp<other_curve<ppT>> native_prec_Q = other_curve<ppT>::affine_ate_precompute_G2(Q_val);
-    algebra::Fqk<other_curve<ppT>> native_miller_result =
-        other_curve<ppT>::affine_ate_miller_loop(native_prec_P, native_prec_Q);
+    algebra::affine_ate_G1_precomp<other_curve<CurveType>> native_prec_P = other_curve<CurveType>::affine_ate_precompute_G1(P_val);
+    algebra::affine_ate_G2_precomp<other_curve<CurveType>> native_prec_Q = other_curve<CurveType>::affine_ate_precompute_G2(Q_val);
+    algebra::Fqk<other_curve<CurveType>> native_miller_result =
+        other_curve<CurveType>::affine_ate_miller_loop(native_prec_P, native_prec_Q);
 
-    algebra::Fqk<other_curve<ppT>> native_finexp_result = other_curve<ppT>::final_exponentiation(native_miller_result);
+    algebra::Fqk<other_curve<CurveType>> native_finexp_result = other_curve<CurveType>::final_exponentiation(native_miller_result);
     printf("Must match:\n");
     finexp.result->get_element().print();
     native_finexp_result.print();
@@ -319,24 +319,24 @@ void test_full_pairing(const std::string &annotation) {
     printf("number of constraints for full pairing (Fr is %s)  = %zu\n", annotation.c_str(), pb.num_constraints());
 }
 
-template<typename ppT>
+template<typename CurveType>
 void test_full_precomputed_pairing(const std::string &annotation) {
-    typedef algebra::Fr<ppT> FieldT;
+    typedef typename CurveType::scalar_field_type FieldType;
 
-    protoboard<FieldT> pb;
-    algebra::G1<other_curve<ppT>> P_val =
-        algebra::Fr<other_curve<ppT>>::random_element() * algebra::G1<other_curve<ppT>>::one();
-    algebra::G2<other_curve<ppT>> Q_val =
-        algebra::Fr<other_curve<ppT>>::random_element() * algebra::G2<other_curve<ppT>>::one();
+    protoboard<FieldType> pb;
+    algebra::G1<other_curve<CurveType>> P_val =
+        algebra::Fr<other_curve<CurveType>>::random_element() * algebra::G1<other_curve<CurveType>>::one();
+    algebra::G2<other_curve<CurveType>> Q_val =
+        algebra::Fr<other_curve<CurveType>>::random_element() * algebra::G2<other_curve<CurveType>>::one();
 
-    G1_precomputation<ppT> prec_P(pb, P_val, "prec_P");
-    G2_precomputation<ppT> prec_Q(pb, Q_val, "prec_Q");
+    G1_precomputation<CurveType> prec_P(pb, P_val, "prec_P");
+    G2_precomputation<CurveType> prec_Q(pb, Q_val, "prec_Q");
 
-    Fqk_variable<ppT> miller_result(pb, "miller_result");
-    mnt_miller_loop_gadget<ppT> miller(pb, prec_P, prec_Q, miller_result, "miller");
-    pb_variable<FieldT> result_is_one;
+    Fqk_variable<CurveType> miller_result(pb, "miller_result");
+    mnt_miller_loop_gadget<CurveType> miller(pb, prec_P, prec_Q, miller_result, "miller");
+    pb_variable<FieldType> result_is_one;
     result_is_one.allocate(pb, "result_is_one");
-    final_exp_gadget<ppT> finexp(pb, miller_result, result_is_one, "finexp");
+    final_exp_gadget<CurveType> finexp(pb, miller_result, result_is_one, "finexp");
 
     PROFILE_CONSTRAINTS(pb, "Miller loop") {
         miller.generate_r1cs_constraints();
@@ -350,12 +350,12 @@ void test_full_precomputed_pairing(const std::string &annotation) {
     finexp.generate_r1cs_witness();
     assert(pb.is_satisfied());
 
-    algebra::affine_ate_G1_precomp<other_curve<ppT>> native_prec_P = other_curve<ppT>::affine_ate_precompute_G1(P_val);
-    algebra::affine_ate_G2_precomp<other_curve<ppT>> native_prec_Q = other_curve<ppT>::affine_ate_precompute_G2(Q_val);
-    algebra::Fqk<other_curve<ppT>> native_miller_result =
-        other_curve<ppT>::affine_ate_miller_loop(native_prec_P, native_prec_Q);
+    algebra::affine_ate_G1_precomp<other_curve<CurveType>> native_prec_P = other_curve<CurveType>::affine_ate_precompute_G1(P_val);
+    algebra::affine_ate_G2_precomp<other_curve<CurveType>> native_prec_Q = other_curve<CurveType>::affine_ate_precompute_G2(Q_val);
+    algebra::Fqk<other_curve<CurveType>> native_miller_result =
+        other_curve<CurveType>::affine_ate_miller_loop(native_prec_P, native_prec_Q);
 
-    algebra::Fqk<other_curve<ppT>> native_finexp_result = other_curve<ppT>::final_exponentiation(native_miller_result);
+    algebra::Fqk<other_curve<CurveType>> native_finexp_result = other_curve<CurveType>::final_exponentiation(native_miller_result);
     printf("Must match:\n");
     finexp.result->get_element().print();
     native_finexp_result.print();
@@ -372,7 +372,7 @@ int main() {
 
     test_mul<algebra::mnt4_Fq4, Fp4_variable, Fp4_mul_gadget>("mnt4_Fp4");
     test_sqr<algebra::mnt4_Fq4, Fp4_variable, Fp4_sqr_gadget>("mnt4_Fp4");
-    test_cyclotomic_sqr<algebra::mnt4_pp, Fp4_variable, Fp4_cyclotomic_sqr_gadget>("mnt4_Fp4");
+    test_cyclotomic_sqr<algebra::curves::mnt4, Fp4_variable, Fp4_cyclotomic_sqr_gadget>("mnt4_Fp4");
     test_exponentiation_gadget<algebra::mnt4_Fq4, Fp4_variable, Fp4_mul_gadget, Fp4_sqr_gadget, algebra::mnt4_q_limbs>(
         algebra::mnt4_final_exponent_last_chunk_abs_of_w0, "mnt4_Fq4");
     test_Frobenius<algebra::mnt4_Fq4, Fp4_variable>("mnt4_Fq4");
@@ -382,40 +382,40 @@ int main() {
 
     test_mul<algebra::mnt6_Fq6, Fp6_variable, Fp6_mul_gadget>("mnt6_Fp6");
     test_sqr<algebra::mnt6_Fq6, Fp6_variable, Fp6_sqr_gadget>("mnt6_Fp6");
-    test_cyclotomic_sqr<algebra::mnt6_pp, Fp6_variable, Fp6_cyclotomic_sqr_gadget>("mnt6_Fp6");
+    test_cyclotomic_sqr<algebra::curves::mnt6, Fp6_variable, Fp6_cyclotomic_sqr_gadget>("mnt6_Fp6");
     test_exponentiation_gadget<algebra::mnt6_Fq6, Fp6_variable, Fp6_mul_gadget, Fp6_sqr_gadget, algebra::mnt6_q_limbs>(
         algebra::mnt6_final_exponent_last_chunk_abs_of_w0, "mnt6_Fq6");
     test_Frobenius<algebra::mnt6_Fq6, Fp6_variable>("mnt6_Fq6");
 
-    test_G2_checker_gadget<algebra::mnt4_pp>("mnt4");
-    test_G2_checker_gadget<algebra::mnt6_pp>("mnt6");
+    test_G2_checker_gadget<algebra::curves::mnt4>("mnt4");
+    test_G2_checker_gadget<algebra::curves::mnt6>("mnt6");
 
-    test_G1_variable_precomp<algebra::mnt4_pp>("mnt4");
-    test_G1_variable_precomp<algebra::mnt6_pp>("mnt6");
+    test_G1_variable_precomp<algebra::curves::mnt4>("mnt4");
+    test_G1_variable_precomp<algebra::curves::mnt6>("mnt6");
 
-    test_G2_variable_precomp<algebra::mnt4_pp>("mnt4");
-    test_G2_variable_precomp<algebra::mnt6_pp>("mnt6");
+    test_G2_variable_precomp<algebra::curves::mnt4>("mnt4");
+    test_G2_variable_precomp<algebra::curves::mnt6>("mnt6");
 
-    test_mnt_miller_loop<algebra::mnt4_pp>("mnt4");
-    test_mnt_miller_loop<algebra::mnt6_pp>("mnt6");
+    test_mnt_miller_loop<algebra::curves::mnt4>("mnt4");
+    test_mnt_miller_loop<algebra::curves::mnt6>("mnt6");
 
-    test_mnt_e_over_e_miller_loop<algebra::mnt4_pp>("mnt4");
-    test_mnt_e_over_e_miller_loop<algebra::mnt6_pp>("mnt6");
+    test_mnt_e_over_e_miller_loop<algebra::curves::mnt4>("mnt4");
+    test_mnt_e_over_e_miller_loop<algebra::curves::mnt6>("mnt6");
 
-    test_mnt_e_times_e_over_e_miller_loop<algebra::mnt4_pp>("mnt4");
-    test_mnt_e_times_e_over_e_miller_loop<algebra::mnt6_pp>("mnt6");
+    test_mnt_e_times_e_over_e_miller_loop<algebra::curves::mnt4>("mnt4");
+    test_mnt_e_times_e_over_e_miller_loop<algebra::curves::mnt6>("mnt6");
 
-    test_full_pairing<algebra::mnt4_pp>("mnt4");
-    test_full_pairing<algebra::mnt6_pp>("mnt6");
+    test_full_pairing<algebra::curves::mnt4>("mnt4");
+    test_full_pairing<algebra::curves::mnt6>("mnt6");
 
-    test_full_precomputed_pairing<algebra::mnt4_pp>("mnt4");
-    test_full_precomputed_pairing<algebra::mnt6_pp>("mnt6");
+    test_full_precomputed_pairing<algebra::curves::mnt4>("mnt4");
+    test_full_precomputed_pairing<algebra::curves::mnt6>("mnt6");
 
-    test_verifier<algebra::mnt4_pp, algebra::mnt6_pp>("mnt4", "mnt6");
-    test_verifier<algebra::mnt6_pp, algebra::mnt4_pp>("mnt6", "mnt4");
+    test_verifier<algebra::curves::mnt4, algebra::curves::mnt6>("mnt4", "mnt6");
+    test_verifier<algebra::curves::mnt6, algebra::curves::mnt4>("mnt6", "mnt4");
 
-    test_hardcoded_verifier<algebra::mnt4_pp, algebra::mnt6_pp>("mnt4", "mnt6");
-    test_hardcoded_verifier<algebra::mnt6_pp, algebra::mnt4_pp>("mnt6", "mnt4");
+    test_hardcoded_verifier<algebra::curves::mnt4, algebra::curves::mnt6>("mnt4", "mnt6");
+    test_hardcoded_verifier<algebra::curves::mnt6, algebra::curves::mnt4>("mnt6", "mnt4");
 }
 
 #else    // NDEBUG
