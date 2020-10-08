@@ -18,6 +18,13 @@ namespace nil {
 
                 typedef typename scheme_type::curve_type curve_type;
             };
+
+            template<typename ZkScheme>
+            struct processed_verification_key {
+                typedef ZkScheme scheme_type;
+
+                typedef typename scheme_type::curve_type curve_type;
+            };
         }
     }
 }
