@@ -25,8 +25,8 @@
 // @file Parameters for *single-predicate* ppzkPCD for R1CS.
 //---------------------------------------------------------------------------//
 
-#ifndef CRYPTO3_ZK_R1CS_SP_PPZKPCD_PARAMS_HPP_
-#define CRYPTO3_ZK_R1CS_SP_PPZKPCD_PARAMS_HPP_
+#ifndef CRYPTO3_ZK_R1CS_SP_PPZKPCD_PARAMS_HPP
+#define CRYPTO3_ZK_R1CS_SP_PPZKPCD_PARAMS_HPP
 
 #include <nil/crypto3/zk/snark/proof_systems/pcd/r1cs_pcd/compliance_predicate/compliance_predicate.hpp>
 #include <nil/crypto3/zk/snark/proof_systems/pcd/r1cs_pcd/r1cs_pcd_params.hpp>
@@ -59,4 +59,4 @@ namespace nil {
     }            // namespace crypto3
 }    // namespace nil
 
-#endif    // R1CS_SP_PPZKPCD_PARAMS_HPP_
+#endif    // R1CS_SP_PPZKPCD_PARAMS_HPP
