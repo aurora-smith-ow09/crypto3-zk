@@ -26,26 +26,17 @@
 #ifndef CRYPTO3_R1CS_GG_PPZKSNARK_KEYPAIR_HPP
 #define CRYPTO3_R1CS_GG_PPZKSNARK_KEYPAIR_HPP
 
-#include <memory>
 #include <tuple>
-
-#include <nil/crypto3/zk/snark/accumulation_vector.hpp>
-#include <nil/crypto3/zk/snark/knowledge_commitment/knowledge_commitment.hpp>
-#include <nil/crypto3/zk/snark/relations/constraint_satisfaction_problems/r1cs.hpp>
-
-#include <nil/crypto3/zk/snark/reductions/r1cs_to_qap.hpp>
 
 namespace nil {
     namespace crypto3 {
         namespace zk {
             namespace snark {
-                namespace detail {
-                    template<typename ProvingKey, typename VerificationKey>
-                    using r1cs_gg_ppzksnark_keypair = std::tuple<ProvingKey, VerificationKey>;
-                }    // namespace detail
-            }        // namespace snark
-        }            // namespace zk
-    }                // namespace crypto3
+                template<typename ProvingKey, typename VerificationKey>
+                using r1cs_gg_ppzksnark_keypair = std::pair<ProvingKey, VerificationKey>;
+            }    // namespace snark
+        }        // namespace zk
+    }            // namespace crypto3
 }    // namespace nil
 
 #endif    // CRYPTO3_R1CS_GG_PPZKSNARK_TYPES_POLICY_HPP
