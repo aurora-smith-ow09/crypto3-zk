@@ -612,7 +612,8 @@ namespace nil {
                     // TODO: how to get element of accumulation vector
                     typename CurveType::g1_type::value_type g_ic = vk.gamma_ABC_g1.first * r_sum;
                     // TODO: it seems to be incorrect
-                    typename CurveType::g1_type::value_type totsi = vk.gamma_ABC_g1.template accumulate_chunk(r_vec.begin(), r_vec.end(), 1).first;
+                    typename CurveType::g1_type::value_type totsi =
+                        vk.gamma_ABC_g1.template accumulate_chunk(r_vec.begin(), r_vec.end(), 1).first;
                     g_ic = g_ic + totsi;
                     typename CurveType::gt_type::value_type ml = algebra::pair<CurveType>(g_ic, vk.gamma_g2);
 
