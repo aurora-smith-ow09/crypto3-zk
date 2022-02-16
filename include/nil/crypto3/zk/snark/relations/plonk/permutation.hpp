@@ -46,8 +46,15 @@ namespace nil {
                             }
                         }
 
+                        plonk_permutation() {
+                        }
+
                         void cells_equal(key_type cell, key_type equal_to) {
                             _permutation_map[cell] = _permutation_map[equal_to];
+                        }
+
+                        void cells_equal(std::size_t cell_x, std::size_t cell_y, std::size_t equal_to_x, std::size_t equal_to_y) {
+                            _permutation_map[key_type(cell_x, cell_y)] = _permutation_map[key_type(equal_to_x, equal_to_y)];
                         }
 
                         value_type &operator[](key_type key) {
