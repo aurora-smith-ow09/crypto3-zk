@@ -27,12 +27,14 @@
 #ifndef CRYPTO3_ZK_PLONK_PERMUTATION_HPP
 #define CRYPTO3_ZK_PLONK_PERMUTATION_HPP
 
+
 namespace nil {
     namespace crypto3 {
         namespace zk {
             namespace snark {
 
                 struct plonk_permutation {
+
                     typedef std::pair<std::size_t, std::size_t> key_type;
                     typedef std::pair<std::size_t, std::size_t> value_type;
 
