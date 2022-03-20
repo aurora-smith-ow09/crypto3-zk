@@ -54,7 +54,7 @@ namespace nil {
                 protected:
                     std::vector<plonk_gate<FieldType>> _gates;
                     std::vector<plonk_copy_constraint<FieldType>> _copy_constraints;
-                    std::vector<plonk_lookup_constraint<FieldType>> _lookup_constraints;
+                    //std::vector<lookup_plonk_gate<FieldType>> _lookup_gates;
                     std::size_t _rows_amount;
                     std::size_t _usable_rows_amount;
 
@@ -103,9 +103,9 @@ namespace nil {
                         return _copy_constraints;
                     }
 
-                    std::vector<math::polynomial<typename FieldType::value_type>> lookup_constraints() const {
-                        return _lookup_constraints;
-                    }
+                    /*std::vector<plonk_gate<FieldType>> lookup_gates() const {
+                        return _lookup_gates;
+                    }*/
                 };
             }    // namespace snark
         }        // namespace zk
