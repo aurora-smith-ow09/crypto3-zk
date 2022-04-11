@@ -189,32 +189,6 @@ namespace nil {
                             return precommits;
                         }
 
-                        template<std::size_t list_size>
-                        static precommitment_type
-                            batched_precommit(const std::array<math::polynomial<typename FieldType::value_type>, list_size> &poly,
-                                      const std::shared_ptr<math::evaluation_domain<FieldType>> &D) {
-
-                            std::vector<std::array<std::uint8_t, field_element_type::length()*list_size>> y_data;
-                            y_data.resize(D->m);
-                            std::array<std::vector<typename FieldType::value_type>, list_size> poly_dfs;
-                            for (std::size_t i = 0; i < list_size; i++){
-                                poly_dfs[i].resize(poly[i].size());
-                                std::copy(poly[i].begin(), poly[i].end(), poly_dfs[i].begin());
-                                D->fft(poly_dfs[i]);
-                            }
-
-                            for (std::size_t i = 0; i < D->m; i++) {
-                                for (std::size_t j = 0; j < list_size; j++){
-
-                                    field_element_type y_val(poly_dfs[j][i]);
-                                    auto write_iter = y_data[i].begin() + field_element_type::length()*j;
-                                    y_val.write(write_iter, field_element_type::length());
-                                }
-                            }
-
-                            return precommitment_type(y_data.begin(), y_data.end());
-                        }
-
                         static commitment_type commit(precommitment_type P) {
                             return P.root();
                         }
@@ -235,11 +209,6 @@ namespace nil {
                             return commit(precommit(f, D));
                         }
 
-                        static commitment_type batched_commit(math::polynomial<typename FieldType::value_type> &f,
-                                                      const std::shared_ptr<math::evaluation_domain<FieldType>> &D) {
-                            return commit(batched_precommit(f, D));
-                        }
-
                         static proof_type proof_eval(const math::polynomial<typename FieldType::value_type> &Q,
                                                      const math::polynomial<typename FieldType::value_type> &g,
                                                      precommitment_type &T,
@@ -250,12 +219,14 @@ namespace nil {
 
                             math::polynomial<typename FieldType::value_type> f = Q;    // copy?
 
+
+
                             // TODO: how to sample x?
-                            typename FieldType::value_type x = fri_params.D[0]->get_domain_element(1).pow(
-                                transcript.template int_challenge<
-                                    std::size_t>());    // could be smth like
-                                                        // fri_params.D[0]->get_domain_element(RANDOM
-                                                        // % domain_size)
+                            std::size_t domain_size = fri_params.D[0]->m;
+                            std::size_t x_index = (transcript.template int_challenge<std::size_t>())%domain_size;
+                            std::size_t x_next_index;
+                            typename FieldType::value_type x =
+                                fri_params.D[0]->get_domain_element(1).pow(x_index);
 
                             std::size_t r = fri_params.r;
 
@@ -266,18 +237,29 @@ namespace nil {
 
                             for (std::size_t i = 0; i < r; i++) {
 
+                                std::size_t domain_size = fri_params.D[i]->m;
+
                                 typename FieldType::value_type alpha = transcript.template challenge<FieldType>();
 
                                 typename FieldType::value_type x_next = fri_params.q.evaluate(x);    // == x^2
+
+                                x_index %= domain_size;
+
+                                if (i < r-1){
+                                    x_next_index = x_index % (fri_params.D[i + 1]->m);
+                                }
 
                                 math::polynomial<typename FieldType::value_type> f_next = fold_polynomial<FieldType>(
                                     f, alpha);    // create polynomial of degree (degree(f) / 2)
 
                                 // m = 2, so:
                                 std::array<typename FieldType::value_type, m> s;
+                                std::array<std::size_t, m> s_indices;
                                 if constexpr (m == 2) {
                                     s[0] = x;
                                     s[1] = -x;
+                                    s_indices[0] = x_index;
+                                    s_indices[1] = (x_index + domain_size/2)%domain_size;
                                 } else {
                                     return {};
                                 }
@@ -285,27 +267,33 @@ namespace nil {
                                 std::array<typename FieldType::value_type, m> y;
 
                                 for (std::size_t j = 0; j < m; j++) {
-                                    y[j] = i == 0 ? g.evaluate(s[j]) : f.evaluate(s[j]);    // polynomial evaluation
+                                    y[j] = (i == 0 ? g.evaluate(s[j]) : f.evaluate(s[j]));    // polynomial evaluation
                                 }
 
                                 std::array<merkle_proof_type, m> p;
 
-                                std::vector<typename FieldType::value_type> tmp;    // we need it for FFT
+                                std::vector<typename FieldType::value_type> poly_dfs;    // we need it for FFT
+
                                 if (i == 0) {
-                                    std::copy(g.begin(), g.end(), std::back_inserter(tmp));
+                                    std::copy(g.begin(), g.end(), std::back_inserter(poly_dfs));
                                 } else {
-                                    std::copy(f.begin(), f.end(), std::back_inserter(tmp));
+                                    std::copy(f.begin(), f.end(), std::back_inserter(poly_dfs));
                                 }
 
-                                fri_params.D[i]->fft(tmp);
+                                fri_params.D[i]->fft(poly_dfs);
+
                                 for (std::size_t j = 0; j < m; j++) {
                                     typename FieldType::value_type leaf = y[j];
 
                                     std::size_t leaf_index = 0;
-                                    for (; leaf_index < tmp.size(); leaf_index++) {    // search 2**24
-                                        if (tmp[leaf_index] == leaf)
+                                    for (; leaf_index < poly_dfs.size(); leaf_index++) {    // search 2**24
+                                        if (poly_dfs[leaf_index] == leaf)
                                             break;
                                     }
+
+                                    std::cout << i << ": " << leaf_index << " " << s_indices[j] << " " << domain_size << " " << poly_dfs.size() << std::endl;
+                                    assert(leaf_index == s_indices[j]);
+
                                     p[j] = merkle_proof_type(*p_tree, leaf_index);
                                 }
 
@@ -316,13 +304,13 @@ namespace nil {
                                     T_next = precommit(f_next, fri_params.D[i + 1]);    // new merkle tree
                                     transcript(commit(T_next));
 
-                                    std::vector<typename FieldType::value_type> tmp(f_next.begin(),
+                                    std::vector<typename FieldType::value_type> poly_dfs(f_next.begin(),
                                                                                     f_next.end());    // for FFT
-                                    fri_params.D[i + 1]->fft(tmp);
+                                    fri_params.D[i + 1]->fft(poly_dfs);
 
                                     std::size_t leaf_index = 0;
-                                    for (; leaf_index < tmp.size(); leaf_index++) {
-                                        if (tmp[leaf_index] == colinear_value)
+                                    for (; leaf_index < poly_dfs.size(); leaf_index++) {
+                                        if (poly_dfs[leaf_index] == colinear_value)
                                             break;
                                     }
 
@@ -340,6 +328,7 @@ namespace nil {
                                 }
 
                                 x = x_next;
+                                x_index = x_next_index;
                                 f = f_next;
                             }
                             return proof_type({round_proofs, f});
