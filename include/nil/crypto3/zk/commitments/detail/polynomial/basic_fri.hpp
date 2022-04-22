@@ -81,11 +81,11 @@ namespace nil {
                     /**
                      * @brief Based on the FRI Commitment description from \[ResShift].
                      * @tparam d ...
-                     * @tparam Rounds Denoted by r in \[RedShift].
+                     * @tparam Rounds Denoted by r in \[Placeholder].
                      *
                      * References:
-                     * \[RedShift]:
-                     * "REDSHIFT: Transparent SNARKs from List
+                     * \[Placeholder]:
+                     * "PLACEHOLDER: Transparent SNARKs from List
                      * Polynomial Commitment IOPs",
                      * Assimakis Kattis, Konstantin Panarin, Alexander Vlasov,
                      * Matter Labs,
@@ -166,11 +166,11 @@ namespace nil {
 
                             std::vector<std::array<std::uint8_t, field_element_type::length()>> y_data;
                             y_data.resize(D->m);
-                            std::vector<typename FieldType::value_type> tmp(f.begin(), f.end());    // for FFT
-                            D->fft(tmp);
+                            std::vector<typename FieldType::value_type> f_dfs(f.begin(), f.end());    // for FFT
+                            D->fft(f_dfs);
 
                             for (std::size_t i = 0; i < D->m; i++) {
-                                field_element_type y_val(tmp[i]);
+                                field_element_type y_val(f_dfs[i]);
                                 auto write_iter = y_data[i].begin();
                                 y_val.write(write_iter, field_element_type::length());
                             }
@@ -193,11 +193,6 @@ namespace nil {
                             return P.root();
                         }
 
-                        static commitment_type commit(math::polynomial<typename FieldType::value_type> &f,
-                                                      const std::shared_ptr<math::evaluation_domain<FieldType>> &D) {
-                            return commit(precommit(f, D));
-                        }
-
                         template<std::size_t list_size>
                         static std::array<commitment_type, list_size>
                             commit(std::array<precommitment_type, list_size> P) {
@@ -207,6 +202,11 @@ namespace nil {
                                 commits[i] = commit(P);
                             }
                             return commits;
+                        }
+
+                        static commitment_type commit(math::polynomial<typename FieldType::value_type> &f,
+                                                      const std::shared_ptr<math::evaluation_domain<FieldType>> &D) {
+                            return commit(precommit(f, D));
                         }
 
                         static proof_type proof_eval(const math::polynomial<typename FieldType::value_type> &Q,
@@ -220,33 +220,43 @@ namespace nil {
                             math::polynomial<typename FieldType::value_type> f = Q;    // copy?
 
                             // TODO: how to sample x?
-                            typename FieldType::value_type x = fri_params.D[0]->get_domain_element(1).pow(
-                                transcript.template int_challenge<
-                                    std::size_t>());    // could be smth like
-                                                        // fri_params.D[0]->get_domain_element(RANDOM
-                                                        // % domain_size)
+                            std::size_t domain_size = fri_params.D[0]->m;
+                            std::size_t x_index = (transcript.template int_challenge<std::uint64_t>())%domain_size;
+                            std::size_t x_next_index;
+                            typename FieldType::value_type x =
+                                fri_params.D[0]->get_domain_element(1).pow(x_index);
 
                             std::size_t r = fri_params.r;
 
                             std::vector<round_proof_type> round_proofs;
-                            math::polynomial<typename FieldType::value_type> final_polynomial;
                             std::unique_ptr<merkle_tree_type> p_tree = std::make_unique<merkle_tree_type>(T);
                             merkle_tree_type T_next;
 
                             for (std::size_t i = 0; i < r; i++) {
 
+                                std::size_t domain_size = fri_params.D[i]->m;
+
                                 typename FieldType::value_type alpha = transcript.template challenge<FieldType>();
 
                                 typename FieldType::value_type x_next = fri_params.q.evaluate(x);    // == x^2
+
+                                x_index %= domain_size;
+
+                                if (i < r-1){
+                                    x_next_index = x_index % (fri_params.D[i + 1]->m);
+                                }
 
                                 math::polynomial<typename FieldType::value_type> f_next = fold_polynomial<FieldType>(
                                     f, alpha);    // create polynomial of degree (degree(f) / 2)
 
                                 // m = 2, so:
                                 std::array<typename FieldType::value_type, m> s;
+                                std::array<std::size_t, m> s_indices;
                                 if constexpr (m == 2) {
                                     s[0] = x;
                                     s[1] = -x;
+                                    s_indices[0] = x_index;
+                                    s_indices[1] = (x_index + domain_size/2)%domain_size;
                                 } else {
                                     return {};
                                 }
@@ -254,28 +264,14 @@ namespace nil {
                                 std::array<typename FieldType::value_type, m> y;
 
                                 for (std::size_t j = 0; j < m; j++) {
-                                    y[j] = i == 0 ? g.evaluate(s[j]) : f.evaluate(s[j]);    // polynomial evaluation
+                                    y[j] = (i == 0 ? g.evaluate(s[j]) : f.evaluate(s[j]));    // polynomial evaluation
                                 }
 
                                 std::array<merkle_proof_type, m> p;
 
-                                std::vector<typename FieldType::value_type> tmp;    // we need it for FFT
-                                if (i == 0) {
-                                    std::copy(g.begin(), g.end(), std::back_inserter(tmp));
-                                } else {
-                                    std::copy(f.begin(), f.end(), std::back_inserter(tmp));
-                                }
-
-                                fri_params.D[i]->fft(tmp);
                                 for (std::size_t j = 0; j < m; j++) {
-                                    typename FieldType::value_type leaf = y[j];
 
-                                    std::size_t leaf_index = 0;
-                                    for (; leaf_index < tmp.size(); leaf_index++) {    // search 2**24
-                                        if (tmp[leaf_index] == leaf)
-                                            break;
-                                    }
-                                    p[j] = merkle_proof_type(*p_tree, leaf_index);
+                                    p[j] = merkle_proof_type(*p_tree, s_indices[j]);
                                 }
 
                                 typename FieldType::value_type colinear_value =
@@ -285,17 +281,7 @@ namespace nil {
                                     T_next = precommit(f_next, fri_params.D[i + 1]);    // new merkle tree
                                     transcript(commit(T_next));
 
-                                    std::vector<typename FieldType::value_type> tmp(f_next.begin(),
-                                                                                    f_next.end());    // for FFT
-                                    fri_params.D[i + 1]->fft(tmp);
-
-                                    std::size_t leaf_index = 0;
-                                    for (; leaf_index < tmp.size(); leaf_index++) {
-                                        if (tmp[leaf_index] == colinear_value)
-                                            break;
-                                    }
-
-                                    merkle_proof_type colinear_path = merkle_proof_type(T_next, leaf_index);
+                                    merkle_proof_type colinear_path = merkle_proof_type(T_next, x_next_index);
 
                                     round_proofs.push_back(
                                         round_proof_type({y, p, p_tree->root(), colinear_value, colinear_path}));
@@ -309,6 +295,7 @@ namespace nil {
                                 }
 
                                 x = x_next;
+                                x_index = x_next_index;
                                 f = f_next;
                             }
                             return proof_type({round_proofs, f});
