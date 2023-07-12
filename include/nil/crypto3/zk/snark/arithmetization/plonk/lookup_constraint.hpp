@@ -43,8 +43,8 @@ namespace nil {
                     using variable_type = VariableType;
                     using constraint = plonk_constraint<VariableType>;
 
+                    std::size_t table_id;
                     std::vector<plonk_constraint<FieldType, VariableType>> lookup_input;
-                    std::vector<VariableType> lookup_value;
                 };
             }    // namespace snark
         }        // namespace zk
